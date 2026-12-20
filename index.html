@@ -566,6 +566,55 @@ function monthName(d){ return 'Tháng ' + (d.getMonth()+1) + '/' + d.getFullYear
 function daysBetween(a,b){ return Math.round((new Date(b)-new Date(a))/86400000); }
 function clamp(n,a,b){ return Math.max(a,Math.min(b,n)); }
 function esc(s=''){ return String(s).replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+/* Reusable row/card renderers: used by full render and by targeted filter refreshes
+   so typing in a search box never replaces the focused input. */
+function journalCardHTML(j){
+  return `<article class="card journal-card">
+    <img class="journal-img" src="${esc(j.photo || 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=900&q=80&auto=format&fit=crop')}" alt="${esc(j.action)}" loading="lazy"/>
+    <div class="journal-body">
+      <div class="journal-top">
+        <div><span class="pill green">${esc(j.crop)}</span> <span class="pill gray">${esc(j.stage)}</span></div>
+        <span class="journal-date">${fmtDate(j.date)}</span>
+      </div>
+      <h3 class="journal-title">${esc(j.action)}</h3>
+      <p class="journal-note">${esc(j.note)}</p>
+      <div class="journal-meta">
+        <span class="pill ${j.issue && j.issue!=='Không'?'red':'green'}">${j.issue && j.issue!=='Không' ? '⚠ '+esc(j.issue) : '✓ Bình thường'}</span>
+        <span class="muted">Người ghi: ${esc(j.author)}</span>
+      </div>
+      <div class="journal-actions">
+        <button class="btn btn-secondary btn-sm" onclick="openJournalModal('${j.id}')">${icon('edit')} Sửa</button>
+        <button class="btn btn-ghost btn-sm" style="color:#c75f50" onclick="deleteJournal('${j.id}')">${icon('trash')} Xóa</button>
+      </div>
+    </div>
+  </article>`;
+}
+function pestListItemHTML(p){
+  return `<div class="pest-item" onclick="openPest('${p.id}')">
+    <img class="pest-img" src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy"/>
+    <div class="pest-main">
+      <div class="pest-top"><div class="pest-name">${esc(p.name)}</div><span class="pill ${p.harmLevel==='Rất cao'?'red':p.harmLevel==='Cao'?'gold':'gray'}">${esc(p.harmLevel)}</span></div>
+      <div class="pest-crop">${esc(p.crop)}</div>
+      <div class="pest-sym">Triệu chứng: ${esc(p.symptoms.slice(0,3).join(', '))}</div>
+    </div>
+  </div>`;
+}
+function cropRowHTML(c){
+  return `<tr>
+    <td><div style="display:flex;align-items:center;gap:12px"><img src="${esc(c.image)}" style="width:46px;height:46px;border-radius:12px;object-fit:cover"/><div><div class="table-title">${esc(c.name)}</div><div class="table-sub">${esc(c.latin)}</div></div></div></td>
+    <td>${esc(c.region)}</td><td><span class="pill green">${esc(c.season)}</span></td><td>${esc(c.duration)}</td><td>${esc(c.difficulty)}</td><td>${esc(c.water)}</td>
+    <td><div style="display:flex;gap:6px"><button class="btn btn-secondary btn-sm" onclick="openCropModal('${c.id}')">Sửa</button><button class="btn btn-ghost btn-sm" style="color:#c75f50" onclick="deleteCrop('${c.id}')">Xóa</button></div></td>
+  </tr>`;
+}
+function pestRowHTML(p){
+  return `<tr>
+    <td><div style="display:flex;align-items:center;gap:12px"><img src="${esc(p.image)}" style="width:46px;height:46px;border-radius:12px;object-fit:cover"/><div class="table-title">${esc(p.name)}</div></div></td>
+    <td>${esc(p.crop)}</td><td><span class="pill ${p.harmLevel==='Rất cao'?'red':p.harmLevel==='Cao'?'gold':'gray'}">${esc(p.harmLevel)}</span></td>
+    <td style="max-width:300px;color:#5f6f63">${esc(p.symptoms.slice(0,3).join(', '))}</td>
+    <td><div style="display:flex;gap:6px"><button class="btn btn-secondary btn-sm" onclick="openPestModal('${p.id}')">Sửa</button><button class="btn btn-ghost btn-sm" style="color:#c75f50" onclick="deletePest('${p.id}')">Xóa</button></div></td>
+  </tr>`;
+}
 function toast(msg, type='ok'){
   let box = document.querySelector('.toast-box');
   if(!box){ box=document.createElement('div'); box.className='toast-box'; document.body.appendChild(box); }
@@ -687,9 +736,53 @@ function switchRole(role){
 }
 function handleGlobalSearch(v){
   state.q = v;
-  // don't rerender fully on every keystroke except on library/diagnose pages
+  // Update only the result list so the search input keeps focus and caret.
+  refreshResults();
+}
+
+/* Targeted refresh: updates just the filtered list on the current page.
+   This replaces the old pattern `oninput="...; render()"`, which rebuilt the
+   entire shell on every keystroke and caused the visible cell/input flicker. */
+function refreshResults(){
   const r = getRoute();
-  if(['library','s-diagnose','t-crops','a-pests'].includes(r)) render();
+  const q = (state.q||'').toLowerCase().trim();
+  if(r==='library'){
+    const box = document.getElementById('library-results'); if(!box) return;
+    const region = state.filterRegion||'all';
+    const season = state.filterSeason||'all';
+    const list = state.crops.filter(c=>{
+      const mQ = !q || [c.name,c.latin,c.region,c.season,c.note,...c.tags].join(' ').toLowerCase().includes(q);
+      return mQ && (region==='all'||c.region===region) && (season==='all'||c.season===season);
+    });
+    box.innerHTML = list.length ? `<div class="crop-grid">${list.map(c=>cropCard(c)).join('')}</div>` : emptyState('Không tìm thấy cây trồng phù hợp','Thử đổi từ khóa hoặc bộ lọc vùng/mùa vụ.');
+    const cnt = document.getElementById('library-count'); if(cnt) cnt.textContent = `${list.length} cây trồng`;
+    return;
+  }
+  if(r==='s-journal'){
+    const box = document.getElementById('journal-results'); if(!box) return;
+    const season = state.filterJournalSeason||'all';
+    const list = state.cropJournals.filter(j => (season==='all'||j.seasonId===season) && (!q || [j.crop,j.stage,j.action,j.note,j.issue,j.author].join(' ').toLowerCase().includes(q)));
+    box.innerHTML = list.length ? list.slice().reverse().map(j=>journalCardHTML(j)).join('') : emptyState('Chưa có nhật ký nào','Bấm "Thêm nhật ký" để ghi nhận hoạt động canh tác đầu tiên.');
+    return;
+  }
+  if(r==='s-diagnose'){
+    const box = document.getElementById('pest-library-results'); if(!box) return;
+    const crop = state.diagCrop||'all';
+    const list = state.pests.filter(p => (crop==='all'||p.cropId===crop) && (!q || [p.name,p.crop,p.harmLevel,...p.symptoms,p.signs,p.remedy].join(' ').toLowerCase().includes(q)));
+    box.innerHTML = list.length ? list.map(p=>pestListItemHTML(p)).join('') : emptyState('Không tìm thấy hồ sơ sâu bệnh','Thử đổi từ khóa hoặc chọn lại cây trồng.');
+    return;
+  }
+  if(r==='t-crops'){
+    const box = document.getElementById('t-crops-results'); if(!box) return;
+    const list = state.crops.filter(c=>!q || [c.name,c.latin,c.region,c.season,...c.tags,c.note].join(' ').toLowerCase().includes(q));
+    box.innerHTML = list.length ? list.map(c=>cropRowHTML(c)).join('') : `<tr><td colspan="7">${emptyState('Không tìm thấy cây trồng','Thử đổi từ khóa tìm kiếm.')}</td></tr>`;
+    return;
+  }
+  if(r==='a-pests'){
+    const box = document.getElementById('a-pests-results'); if(!box) return;
+    const list = state.pests.filter(p=>!q || [p.name,p.crop,p.harmLevel,...p.symptoms,p.signs,p.remedy].join(' ').toLowerCase().includes(q));
+    box.innerHTML = list.length ? list.map(p=>pestRowHTML(p)).join('') : `<tr><td colspan="5">${emptyState('Không tìm thấy sâu bệnh','Thử đổi từ khóa tìm kiếm.')}</td></tr>`;
+  }
 }
 
 function openNotifPanel(){
@@ -708,7 +801,7 @@ function openNotifPanel(){
   panel.onclick = (e)=>{ if(e.target===panel) closeNotifPanel(); };
 }
 function closeNotifPanel(){ const p=document.getElementById('notif-panel'); if(p) p.classList.remove('open'); }
-window.switchRole=switchRole; window.handleGlobalSearch=handleGlobalSearch; window.openNotifPanel=openNotifPanel; window.closeNotifPanel=closeNotifPanel; window.setRoute=setRoute; window.resetState=resetState;
+window.switchRole=switchRole; window.handleGlobalSearch=handleGlobalSearch; window.refreshResults=refreshResults; window.openNotifPanel=openNotifPanel; window.closeNotifPanel=closeNotifPanel; window.setRoute=setRoute; window.resetState=resetState; window.getState=function(){ return state; };
 
 function exportJournalsCSV(){
   const rows = [['Ngay','Cay','Giai doan','Cong viec','Van de','Ghi chu','Nguoi ghi']];
@@ -889,7 +982,7 @@ function pageLibrary(){
         <p class="page-sub">Tra cứu hồ sơ cây trồng, vùng canh tác, mùa vụ và quy trình chăm sóc. Dữ liệu được hiển thị từ mock API (LocalStorage) để mô phỏng hệ thống thực.</p>
       </div>
       <div class="header-actions">
-        <span class="pill green">${list.length} cây trồng</span>
+        <span class="pill green" id="library-count">${list.length} cây trồng</span>
       </div>
     </div>
 
@@ -897,24 +990,24 @@ function pageLibrary(){
       <div class="filters">
         <label class="field" style="flex:1;min-width:240px">
           <span>Tìm kiếm cây trồng</span>
-          <input class="input" placeholder="Nhập tên cây, vùng, mùa vụ..." value="${esc(state.q||'')}" oninput="state.q=this.value; render()" />
+          <input class="input" placeholder="Nhập tên cây, vùng, mùa vụ..." value="${esc(state.q||'')}" oninput="state.q=this.value; refreshResults()" />
         </label>
         <label class="field" style="min-width:220px">
           <span>Vùng trồng</span>
-          <select class="input" onchange="state.filterRegion=this.value; render()">
+          <select class="input" onchange="state.filterRegion=this.value; refreshResults()">
             ${regions.map(r=>`<option value="${esc(r)}" ${region===r?'selected':''}>${r==='all'?'Tất cả vùng':esc(r)}</option>`).join('')}
           </select>
         </label>
         <label class="field" style="min-width:180px">
           <span>Mùa vụ</span>
-          <select class="input" onchange="state.filterSeason=this.value; render()">
+          <select class="input" onchange="state.filterSeason=this.value; refreshResults()">
             ${seasons.map(s=>`<option value="${esc(s)}" ${season===s?'selected':''}>${s==='all'?'Tất cả mùa vụ':esc(s)}</option>`).join('')}
           </select>
         </label>
       </div>
     </div>
 
-    ${list.length?`<div class="crop-grid">${list.map(c=>cropCard(c)).join('')}</div>`: emptyState('Không tìm thấy cây trồng phù hợp','Thử đổi từ khóa hoặc bộ lọc vùng/mùa vụ.')}
+    <div id="library-results">${list.length?`<div class="crop-grid">${list.map(c=>cropCard(c)).join('')}</div>`: emptyState('Không tìm thấy cây trồng phù hợp','Thử đổi từ khóa hoặc bộ lọc vùng/mùa vụ.')}</div>
   `;
 }
 
@@ -1250,36 +1343,17 @@ function pageStudentJournal(){
     </div>
     <div class="card card-pad">
       <div class="filters">
-        <label class="field" style="flex:1;min-width:240px"><span>Tìm nhật ký</span><input class="input" placeholder="Tìm theo cây, công việc, vấn đề..." value="${esc(state.q||'')}" oninput="state.q=this.value; render()" /></label>
+        <label class="field" style="flex:1;min-width:240px"><span>Tìm nhật ký</span><input class="input" placeholder="Tìm theo cây, công việc, vấn đề..." value="${esc(state.q||'')}" oninput="state.q=this.value; refreshResults()" /></label>
         <label class="field" style="min-width:220px"><span>Lọc theo mùa vụ</span>
-          <select class="input" onchange="state.filterJournalSeason=this.value; render()">
+          <select class="input" onchange="state.filterJournalSeason=this.value; refreshResults()">
             <option value="all">Tất cả mùa vụ</option>
             ${state.seasons.map(s=>`<option value="${s.id}" ${(state.filterJournalSeason||'all')===s.id?'selected':''}>${esc(s.crop)} (${esc(s.region)})</option>`).join('')}
           </select>
         </label>
       </div>
     </div>
-    <div class="journal-grid">
-      ${list.length ? list.slice().reverse().map(j=>`
-        <article class="card journal-card">
-          <img class="journal-img" src="${esc(j.photo || 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=900&q=80&auto=format&fit=crop')}" alt="${esc(j.action)}" loading="lazy"/>
-          <div class="journal-body">
-            <div class="journal-top">
-              <div><span class="pill green">${esc(j.crop)}</span> <span class="pill gray">${esc(j.stage)}</span></div>
-              <span class="journal-date">${fmtDate(j.date)}</span>
-            </div>
-            <h3 class="journal-title">${esc(j.action)}</h3>
-            <p class="journal-note">${esc(j.note)}</p>
-            <div class="journal-meta">
-              <span class="pill ${j.issue && j.issue!=='Không'?'red':'green'}">${j.issue && j.issue!=='Không' ? '⚠ '+esc(j.issue) : '✓ Bình thường'}</span>
-              <span class="muted">Người ghi: ${esc(j.author)}</span>
-            </div>
-            <div class="journal-actions">
-              <button class="btn btn-secondary btn-sm" onclick="openJournalModal('${j.id}')">${icon('edit')} Sửa</button>
-              <button class="btn btn-ghost btn-sm" style="color:#c75f50" onclick="deleteJournal('${j.id}')">${icon('trash')} Xóa</button>
-            </div>
-          </div>
-        </article>`).join('') : emptyState('Chưa có nhật ký nào','Bấm "Thêm nhật ký" để ghi nhận hoạt động canh tác đầu tiên.')}
+    <div class="journal-grid" id="journal-results">
+      ${list.length ? list.slice().reverse().map(j=>journalCardHTML(j)).join('') : emptyState('Chưa có nhật ký nào','Bấm "Thêm nhật ký" để ghi nhận hoạt động canh tác đầu tiên.')}
     </div>
   `;
 }
@@ -1396,24 +1470,16 @@ function pageStudentDiagnose(){
       <div class="card card-pad">
         <div class="card-header"><div><h2 class="card-title">Thư viện sâu bệnh</h2><p class="card-sub">Tra cứu nhanh hồ sơ sâu bệnh theo cây trồng.</p></div></div>
         <div class="filters" style="margin-bottom:14px">
-          <label class="field" style="flex:1"><span>Tìm kiếm</span><input class="input" placeholder="Tên sâu bệnh, triệu chứng..." value="${esc(state.q||'')}" oninput="state.q=this.value; render()" /></label>
+          <label class="field" style="flex:1"><span>Tìm kiếm</span><input class="input" placeholder="Tên sâu bệnh, triệu chứng..." value="${esc(state.q||'')}" oninput="state.q=this.value; refreshResults()" /></label>
           <label class="field" style="min-width:170px"><span>Cây trồng</span>
-            <select class="input" onchange="state.diagCrop=this.value; render()">
+            <select class="input" onchange="state.diagCrop=this.value; refreshResults()">
               <option value="all">Tất cả</option>
               ${crops.map(c=>`<option value="${c.id}" ${(state.diagCrop||'all')===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}
             </select>
           </label>
         </div>
-        <div class="pest-list">
-          ${filteredPests.map(p=>`
-            <div class="pest-item" onclick="openPest('${p.id}')">
-              <img class="pest-img" src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy"/>
-              <div class="pest-main">
-                <div class="pest-top"><div class="pest-name">${esc(p.name)}</div><span class="pill ${p.harmLevel==='Rất cao'?'red':p.harmLevel==='Cao'?'gold':'gray'}">${esc(p.harmLevel)}</span></div>
-                <div class="pest-crop">${esc(p.crop)}</div>
-                <div class="pest-sym">Triệu chứng: ${esc(p.symptoms.slice(0,3).join(', '))}</div>
-              </div>
-            </div>`).join('')}
+        <div class="pest-list" id="pest-library-results">
+          ${filteredPests.length ? filteredPests.map(p=>pestListItemHTML(p)).join('') : emptyState('Không tìm thấy hồ sơ sâu bệnh','Thử đổi từ khóa hoặc chọn lại cây trồng.')}
         </div>
       </div>
     </div>
@@ -1648,16 +1714,12 @@ function pageTeacherCrops(){
       <div class="header-actions"><button class="btn btn-primary" onclick="openCropModal()">${icon('plus')} Thêm cây trồng</button></div>
     </div>
     <div class="card card-pad">
-      <div class="filters"><label class="field" style="flex:1;min-width:240px"><span>Tìm cây trồng</span><input class="input" placeholder="Tên cây, vùng, mùa vụ..." value="${esc(state.q||'')}" oninput="state.q=this.value; render()"/></label></div>
+      <div class="filters"><label class="field" style="flex:1;min-width:240px"><span>Tìm cây trồng</span><input class="input" placeholder="Tên cây, vùng, mùa vụ..." value="${esc(state.q||'')}" oninput="state.q=this.value; refreshResults()"/></label></div>
     </div>
     <div class="card card-pad">
       <div class="table-wrap"><table>
         <thead><tr><th>Cây trồng</th><th>Vùng</th><th>Mùa vụ</th><th>Thời gian</th><th>Độ khó</th><th>Nước</th><th>Thao tác</th></tr></thead>
-        <tbody>${list.map(c=>`<tr>
-          <td><div style="display:flex;align-items:center;gap:12px"><img src="${esc(c.image)}" style="width:46px;height:46px;border-radius:12px;object-fit:cover"/><div><div class="table-title">${esc(c.name)}</div><div class="table-sub">${esc(c.latin)}</div></div></div></td>
-          <td>${esc(c.region)}</td><td><span class="pill green">${esc(c.season)}</span></td><td>${esc(c.duration)}</td><td>${esc(c.difficulty)}</td><td>${esc(c.water)}</td>
-          <td><div style="display:flex;gap:6px"><button class="btn btn-secondary btn-sm" onclick="openCropModal('${c.id}')">Sửa</button><button class="btn btn-ghost btn-sm" style="color:#c75f50" onclick="deleteCrop('${c.id}')">Xóa</button></div></td>
-        </tr>`).join('')}</tbody>
+        <tbody id="t-crops-results">${list.length ? list.map(c=>cropRowHTML(c)).join('') : `<tr><td colspan="7">${emptyState('Không tìm thấy cây trồng','Thử đổi từ khóa tìm kiếm.')}</td></tr>`}</tbody>
       </table></div>
     </div>`;
 }
@@ -1893,15 +1955,10 @@ function pageAdminPests(){
   return `
     <div class="page-header"><div><h1 class="page-title">Quản lý thư viện sâu bệnh</h1><p class="page-sub">Duyệt và quản lý hồ sơ sâu bệnh, triệu chứng, mức độ thiệt hại và biện pháp phòng trị. Đây là nguồn dữ liệu cho tính năng chẩn đoán.</p></div>
       <div class="header-actions"><button class="btn btn-primary" onclick="openPestModal()">${icon('plus')} Thêm hồ sơ sâu bệnh</button></div></div>
-    <div class="card card-pad"><div class="filters"><label class="field" style="flex:1;min-width:240px"><span>Tìm sâu bệnh</span><input class="input" value="${esc(state.q||'')}" oninput="state.q=this.value; render()" placeholder="Tên, triệu chứng, cây trồng..."/></label></div></div>
+    <div class="card card-pad"><div class="filters"><label class="field" style="flex:1;min-width:240px"><span>Tìm sâu bệnh</span><input class="input" value="${esc(state.q||'')}" oninput="state.q=this.value; refreshResults()" placeholder="Tên, triệu chứng, cây trồng..."/></label></div></div>
     <div class="card card-pad"><div class="table-wrap"><table>
       <thead><tr><th>Sâu bệnh</th><th>Cây trồng</th><th>Mức hại</th><th>Triệu chứng chính</th><th>Thao tác</th></tr></thead>
-      <tbody>${list.map(p=>`<tr>
-        <td><div style="display:flex;align-items:center;gap:12px"><img src="${esc(p.image)}" style="width:46px;height:46px;border-radius:12px;object-fit:cover"/><div class="table-title">${esc(p.name)}</div></div></td>
-        <td>${esc(p.crop)}</td><td><span class="pill ${p.harmLevel==='Rất cao'?'red':p.harmLevel==='Cao'?'gold':'gray'}">${esc(p.harmLevel)}</span></td>
-        <td style="max-width:300px;color:#5f6f63">${esc(p.symptoms.slice(0,3).join(', '))}</td>
-        <td><div style="display:flex;gap:6px"><button class="btn btn-secondary btn-sm" onclick="openPestModal('${p.id}')">Sửa</button><button class="btn btn-ghost btn-sm" style="color:#c75f50" onclick="deletePest('${p.id}')">Xóa</button></div></td>
-      </tr>`).join('')}</tbody>
+      <tbody id="a-pests-results">${list.length ? list.map(p=>pestRowHTML(p)).join('') : `<tr><td colspan="5">${emptyState('Không tìm thấy sâu bệnh','Thử đổi từ khóa tìm kiếm.')}</td></tr>`}</tbody>
     </table></div></div>`;
 }
 window.openPestModal=function(id){
@@ -1977,6 +2034,9 @@ window.openModal=openModal; window.closeModal=closeModal;
 
 function render(){
   if(!state.role) state.role='guest';
+  // A full render replaces the whole shell; clear any stale overlay first so a
+  // modal or notification panel can never hide the newly selected screen.
+  closeModal(); closeNotifPanel();
   const route = getRoute();
   // guard route to role
   const allowed = (ROUTES[state.role]||ROUTES.guest).map(r=>r.id);
@@ -2005,8 +2065,9 @@ function render(){
     default: content=pageGuestHome(); title='Trang chủ'; bc='Trang chủ';
   }
   document.getElementById('app').innerHTML = shell(content, title, bc);
-  window.scrollTo({top:0, behavior:'instant'});
+  window.scrollTo(0, 0);
 }
+window.render = render;
 
 // init
 if(!location.hash) location.hash = '#/' + ROLE_DEFAULT[state.role||'guest'];
