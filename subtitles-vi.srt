@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:06,000
+Bắt đầu từ đề tài BTL-31: AgriAcademy — học nông nghiệp trực quan, dễ áp dụng.
+
+2
+00:00:06,000 --> 00:00:12,000
+Nghiên cứu yêu cầu: 4 vai trò, 12 màn hình và các thực thể dữ liệu chính.
+
+3
+00:00:12,000 --> 00:00:18,000
+Định hướng Apple-style: tối giản, rõ ràng, hình ảnh nổi bật, thao tác gọn.
+
+4
+00:00:18,000 --> 00:00:24,000
+Lịch mùa vụ trực quan: chia giai đoạn, cập nhật tiến độ và xem theo từng ngày.
+
+5
+00:00:24,000 --> 00:00:30,000
+Nhật ký canh tác ghi lại công việc, vấn đề phát sinh và hình ảnh ngoài đồng.
+
+6
+00:00:30,000 --> 00:00:36,000
+Chẩn đoán sâu bệnh từ triệu chứng, kèm dấu hiệu nhận biết và cách xử lý an toàn.
+
+7
+00:00:36,000 --> 00:00:42,000
+Bài tập tình huống có lời giải từng bước; giảng viên chấm điểm và phản hồi.
+
+8
+00:00:42,000 --> 00:00:48,000
+Kiểm thử mọi luồng, đóng gói bản public và chia sẻ Figma. Quy trình hoàn tất.

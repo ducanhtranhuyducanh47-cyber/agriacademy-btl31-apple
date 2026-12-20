@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:06,000
+Starting from BTL-31: AgriAcademy — visual, practical agriculture learning.
+
+2
+00:00:06,000 --> 00:00:12,000
+Requirements: four roles, twelve screens, and the core data entities.
+
+3
+00:00:12,000 --> 00:00:18,000
+Apple-inspired direction: clean layout, expressive imagery, simple actions.
+
+4
+00:00:18,000 --> 00:00:24,000
+Season calendar: stages, progress updates, and day-by-day planning.
+
+5
+00:00:24,000 --> 00:00:30,000
+Crop journal: daily field work, issues, and photo evidence.
+
+6
+00:00:30,000 --> 00:00:36,000
+Symptom-based pest diagnosis with safe, practical treatment guidance.
+
+7
+00:00:36,000 --> 00:00:42,000
+Scenario exercises with stepwise explanations; teacher grading and feedback.
+
+8
+00:00:42,000 --> 00:00:48,000
+Tested every flow, exported the public build, and shared the Figma deliverable.
