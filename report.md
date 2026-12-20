@@ -10,12 +10,12 @@
 
 | Deliverable | Liên kết công khai |
 |---|---|
-| Web tương tác hoàn chỉnh (single-file HTML) | https://ducanhtranhuyducanh47-cyber.github.io/agriacademy-btl31-apple/ |
+| Web tương tác hoàn chỉnh (single-file HTML) | https://htmlpreview.github.io/?https://github.com/ducanhtranhuyducanh47-cyber/agriacademy-btl31-apple/blob/main/index.html |
 | Figma design (đã chia sẻ chế độ xem, 8 màn hình) | https://www.figma.com/design/iy58APTcRqCZAYM72DKILL/AgriAcademy-BTL-31-%C2%B7-Apple-inspired-UI?node-id=0-1 |
-| Video quá trình làm việc (54 giây, VI subtitles) | https://ducanhtranhuyducanh47-cyber.github.io/agriacademy-btl31-apple/video.mp4 |
-| Phụ đề tiếng Việt (.srt) | https://ducanhtranhuyducanh47-cyber.github.io/agriacademy-btl31-apple/subtitles-vi.srt |
-| Phụ đề tiếng Anh (.srt) | https://ducanhtranhuyducanh47-cyber.github.io/agriacademy-btl31-apple/subtitles-en.srt |
-| Báo cáo trực quan (HTML, nhúng ảnh quá trình) | https://ducanhtranhuyducanh47-cyber.github.io/agriacademy-btl31-apple/report.html |
+| Video quá trình làm việc (54 giây, VI subtitles) | https://files.catbox.moe/dmkukb.mp4 (backup: https://raw.githubusercontent.com/ducanhtranhuyducanh47-cyber/agriacademy-btl31-apple/main/video.mp4) |
+| Phụ đề tiếng Việt (.srt) | https://files.catbox.moe/dq0vyk.srt |
+| Phụ đề tiếng Anh (.srt) | https://files.catbox.moe/thgm6f.srt |
+| Báo cáo trực quan (HTML, nhúng ảnh quá trình) | https://htmlpreview.github.io/?https://github.com/ducanhtranhuyducanh47-cyber/agriacademy-btl31-apple/blob/main/report.html |
 
 Mở file web bằng trình duyệt; dùng thanh **“Trải nghiệm theo vai trò”** ở thanh bên để chuyển Khách → Sinh viên → Giảng viên → Quản trị viên. Dữ liệu mẫu được lưu bằng LocalStorage, có thể đặt lại bằng nút **“Đặt lại dữ liệu mẫu”**.
 
